@@ -4,7 +4,6 @@ namespace Systha\Jwellery\Domains\Shared\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EcommFile extends Model
 {
@@ -13,6 +12,7 @@ class EcommFile extends Model
     protected $table = 'ecomm_files';
 
     protected $guarded = [];
+    protected $appends = ['url'];
 
     protected function casts(): array
     {
@@ -25,6 +25,21 @@ class EcommFile extends Model
             'useru_id' => 'integer',
             'userd_id' => 'integer',
         ];
+    }
+
+    public function getUrlAttribute(): ?string
+    {
+        $folder = $this->table_name;
+        $fileName = $this->file_name;
+
+        if (! is_string($folder) || $folder === '' || ! is_string($fileName) || $fileName === '') {
+            return route('img.noimage');
+        }
+
+        return route('img.show', [
+            'folder_name' => $folder,
+            'file_name' => $fileName,
+        ]);
     }
 
 }

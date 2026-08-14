@@ -355,7 +355,7 @@ class CartCreateApiController extends Controller
         ->where(['vendor_id'=>$pc->vendor_id,'is_deleted'=>0])->get();
         $key = "";
         if($vendor->default_payment == 'vendor') {
-            $key = $vendor->paymentCredential->val1;
+            $key = $vendor->defaultPaymentCredential->val1;
         }else{
             $crd = PaymentCredential::query()->where(['is_default' => '1', 'is_deleted' => 0, 'name' => 'stripe'])->first();
             $key =  $crd->val1 ?? 'pk_test_HWXJvemu3UMjLToQMuQXdVHf00hbtPgsPF';

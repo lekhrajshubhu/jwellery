@@ -5,6 +5,10 @@ namespace Systha\Jwellery\Domains\Shared\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 class Bill extends Model
 {
@@ -13,6 +17,15 @@ class Bill extends Model
     protected $table = 'bills';
 
     protected $guarded = [];
+
+    protected static function boot(): void
+    {
+        parent::boot();
+
+        Relation::morphMap([
+            'bills' => static::class,
+        ]);
+    }
 
     protected function casts(): array
     {
@@ -53,6 +66,21 @@ class Bill extends Model
     public function vendor(): BelongsTo
     {
         return $this->belongsTo(Vendor::class, 'vendor_id');
+    }
+
+    public function files(): MorphMany
+    {
+        return $this->morphMany(File::class, 'fileable', 'table_name', 'table_id');
+    }
+
+    public function payment(): HasMany
+    {
+        return $this->hasMany(BillPay::class, 'bill_id');
+    }
+
+    public function owner(): MorphTo
+    {
+        return $this->morphTo();
     }
 
 }

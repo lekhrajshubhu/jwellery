@@ -232,8 +232,8 @@ Route::group([
 
 
 Route::group([
-    'middleware' => ['api'], 
-    'prefix' => 'api/v2', 
+        'middleware' => ['api'],
+        'prefix' => 'api/v2', 
     // 'namespace' => 'Systha\Jwellery\Domains\Shared\Controllers\Ecommerce\File'
     ], function(){
     // Route::post('store-image',[FileApiController::class,'upload']);

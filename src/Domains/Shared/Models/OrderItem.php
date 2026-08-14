@@ -5,6 +5,7 @@ namespace Systha\Jwellery\Domains\Shared\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class OrderItem extends Model
 {
@@ -52,6 +53,23 @@ class OrderItem extends Model
     public function verifiedBy(): BelongsTo
     {
         return $this->belongsTo(Vendor::class, 'verified_by');
+    }
+
+    public function featureItems(): HasMany
+    {
+        return $this->hasMany(OrderItemFeature::class, 'order_item_id', 'id');
+    }
+
+    public function variants(): HasMany
+    {
+        return $this->hasMany(OrderVariant::class, 'order_id', 'order_id')
+            ->where('item_id', $this->menu_item_id);
+    }
+
+    public function varients(): HasMany
+    {
+        return $this->hasMany(OrderVariant::class, 'order_item_id', 'id')
+            ->with('variantItem');
     }
 
 }

@@ -15,6 +15,7 @@ namespace Systha\Jwellery\Domains\Shared\Controllers\Firstimpression;
 use http\Env\Response;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
+use Systha\Jwellery\Domains\Shared\Models\Vendor;
 use Systha\Jwellery\Domains\Shared\Models\Inventory;
 use Systha\Jwellery\Domains\Shared\Models\VendorTemplate;
 
@@ -24,6 +25,7 @@ class ApiBaseController extends Controller
     public function __construct()
     {
         // Keep the base controller side-effect free for route discovery.
+        $this->vendor = Vendor::find(1);
     }
     // public function updateCart(Request $request){
     //     \Cart::instance($request->guest_token)->restore($request->guest_token);

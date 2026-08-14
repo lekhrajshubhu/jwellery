@@ -147,7 +147,7 @@ class CartGlobalApiController extends APIBaseController
         $taxAmount = \Cart::tax();
         return response([
             "data"=>$cartItems,
-            "vendor_payment_credential"=>$vendor->paymentCredential()->select('name','val1')->first(),
+            "vendor_payment_credential"=>$vendor->defaultPaymentCredential()->select('name','val1')->first(),
             "cart_total"=>[
                 "sub_total" => $subTotal,
                 "tax" => $taxAmount,

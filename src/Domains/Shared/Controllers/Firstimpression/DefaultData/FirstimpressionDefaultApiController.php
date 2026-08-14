@@ -49,7 +49,8 @@ class FirstimpressionDefaultApiController extends ApiBaseController
         //         'description' => 'google api key'
         //     ]);
         // }
-        $googleApiKey = siteSettingsValue('google_api_key');
+        // $googleApiKey = siteSettingsValue('google_api_key');
+        $googleApiKey = 'AIzaSyA5G4DdRXdQ6i09DluONg1Su1zsE8W8p54';
         // 2. PRODUCTS
         $products = Product::select('id','code','name')->where([
             'vendor_id' => $this->vendor->id, 

@@ -34,7 +34,7 @@ class TaxMaster extends Model
 
     public function vendor(): BelongsTo
     {
-        return $this->belongsTo(Vendor::class, 'vendor_id');
+        return $this->belongsTo(Vendor::class, 'vendor_id', 'id')->where('vendors.is_deleted', 0);
     }
 
 }

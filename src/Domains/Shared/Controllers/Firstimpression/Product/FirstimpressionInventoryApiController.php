@@ -24,6 +24,22 @@ class FirstimpressionInventoryApiController extends ApiBaseController
     {
         parent::__construct();
     }   
+
+    protected function normalizeVariantsPayload($variants): array
+    {
+        if (is_array($variants)) {
+            return $variants;
+        }
+
+        if (is_string($variants) && $variants !== '') {
+            $decoded = json_decode($variants, true);
+
+            return is_array($decoded) ? $decoded : [];
+        }
+
+        return [];
+    }
+
     public function inventoryFindPost(Request $req, $id){
         $store_type = 'RI';
         $client = null;
@@ -287,13 +303,15 @@ class FirstimpressionInventoryApiController extends ApiBaseController
     }
     public function inventory(Request $request)
     {
-        // header('Access-Control-Allow-Origin:*');
+
         try {
             if (!$request->pid)
-            return response(["data" => null], 200);
+                return response(["data" => null], 200);
+            // dd("test");
 
             $product = Product::find($request->pid);
-            // dd($product);
+
+
             $store_type = 'RI';
             $client = null;
             if($request->access_token){
@@ -305,35 +323,50 @@ class FirstimpressionInventoryApiController extends ApiBaseController
                 // }
             }
             $storeCode = $this->getStoreCode($request->st);
-
-    
+        
             switch ($product->code) {
                 case 'PE1':
 
-                    $inventory = $product->inventories->filter(function ($inv) use ($request) {
-                        $reqVar = json_decode($request->v, true);
-                        $compare = array_diff($reqVar, $inv->variants);
-                        if (!sizeof($compare) && $inv->thumbnail) return $inv;
+                    $inventoryModel = $product->inventories->filter(function ($inv) use ($request) {
+                        $reqVar = $this->normalizeVariantsPayload(json_decode($request->v, true));
+                        $invVar = $inv->variants ?? [];
+                        
+                        $compareKeys = array_values(array_intersect(array_keys($reqVar), array_keys($invVar)));
+                        $compare = array_diff_assoc(
+                            Arr::only($reqVar, $compareKeys),
+                            Arr::only($invVar, $compareKeys)
+                        );
+
+                        if (!sizeof($compare) && $inv->thumbnail) {
+                            return $inv;
+                        }
                     })
                     ->filter(function($inv) use($storeCode){
-                        // if(strtolower($inv->store_type) == strtolower($request->st)){
-                        // dd($storeCode);
                         if(strtolower($inv->store_type) == strtolower($storeCode)){
-                            // dd($inv);
                             return $inv;
 
                         }
-                    })->first()->toArray();
+                    })->first();
+
+                    if (! $inventoryModel) {
+                        return response(["data" => null], 200);
+                    }
+
+                    $inventory = $inventoryModel->toArray();
       
-                    // dd($inventory);
+
                     $printProduct = Product::where('code', 'PR')->first();
 
     
-                    $peVar = json_decode($request->v, true);
-                    $invPrint = $printProduct->inventories->filter(function ($pr) use ($peVar) {
-                        $accompare = array_diff(Arr::except($pr['variants'], ['title']), Arr::except($peVar, ['title']));
+                    $peVar = $this->normalizeVariantsPayload(json_decode($request->v, true));
+             
+                    $invPrintModel = $printProduct->inventories->filter(function ($pr) use ($peVar) {
+                        $prVariants = $this->normalizeVariantsPayload($pr['variants'] ?? []);
+                        $accompare = array_diff(Arr::except($prVariants, ['title']), Arr::except($peVar, ['title']));
                         if (!sizeof($accompare)) return $pr;
-                    })->first()->toArray();
+                    })->first();
+
+                    $invPrint = $invPrintModel ? $invPrintModel->toArray() : null;
    
                     $noPrint = ['BP', 'BP2','DH','DP','DH2','DP2'];
                     if(!in_array($inventory['title_code'], $noPrint)){
@@ -357,10 +390,12 @@ class FirstimpressionInventoryApiController extends ApiBaseController
                     break;
                 case 'PE2':
 
-                    $inventory = $product->inventories->filter(function ($inv) use ($request) {
-                        $reqVar = json_decode($request->v, true);
+                    $inventoryModel = $product->inventories->filter(function ($inv) use ($request) {
 
-                        $compare = array_diff($reqVar, $inv->variants);
+                  
+                        $reqVar = $this->normalizeVariantsPayload(json_decode($request->v, true));
+
+                        $compare = array_diff($reqVar, $this->normalizeVariantsPayload($inv->variants ?? []));
                         if (!sizeof($compare) && $inv->thumbnail) return $inv;
                     })
                     ->filter(function($inv) use($request, $storeCode){
@@ -368,9 +403,15 @@ class FirstimpressionInventoryApiController extends ApiBaseController
                         if(strtolower($inv->store_type) == strtolower($storeCode)){
                             return $inv;
                         }
-                    })->first()->toArray();
+                    })->first();
+
+                    if (! $inventoryModel) {
+                        return response(["data" => null], 200);
+                    }
+
+                    $inventory = $inventoryModel->toArray();
                     $printProduct = Product::where('code', 'PR')->first();
-                    $peVar = json_decode($request->v, true);
+                    $peVar = $this->normalizeVariantsPayload(json_decode($request->v, true));
 
                     $peVar['title'] = 'B2';
                     $titleStr = $peVar['size'] . '' . $peVar['title'] . '' . $peVar['metal'];
@@ -380,10 +421,12 @@ class FirstimpressionInventoryApiController extends ApiBaseController
 
                     if (in_array(strtolower($inventory['title_code']), $checkCode)) {
 
-                        $invPrint = $printProduct->inventories->filter(function ($pr) use ($peVar) {
-                            $accompare = array_diff(Arr::except($pr['variants'], ['size', 'metal', 'prints']), Arr::except($peVar, ['size', 'metal', 'prints']));
+                        $invPrintModel = $printProduct->inventories->filter(function ($pr) use ($peVar) {
+                            $prVariants = $this->normalizeVariantsPayload($pr['variants'] ?? []);
+                            $accompare = array_diff(Arr::except($prVariants, ['size', 'metal', 'prints']), Arr::except($peVar, ['size', 'metal', 'prints']));
                             if (!sizeof($accompare)) return $pr;
-                        })->first()->toArray();
+                        })->first();
+                        $invPrint = $invPrintModel ? $invPrintModel->toArray() : null;
                         $inventory['inv_print'] = $invPrint;
                     } else {
                         $inventory['inv_print'] = null;
@@ -397,9 +440,9 @@ class FirstimpressionInventoryApiController extends ApiBaseController
                     return response(["data" => $inventory], 200);
                     break;
                 case 'RI':
-                    $inventory = $product->inventories->filter(function ($inv) use ($request) {
-                        $reqVar = json_decode($request->v, true);
-                        $compare = array_diff($reqVar, $inv->variants);
+                    $inventoryModel = $product->inventories->filter(function ($inv) use ($request) {
+                        $reqVar = $this->normalizeVariantsPayload(json_decode($request->v, true));
+                        $compare = array_diff($reqVar, $this->normalizeVariantsPayload($inv->variants ?? []));
                         if (!sizeof($compare) && $inv->thumbnail) return $inv;
                     })
                     ->filter(function($inv) use($request, $storeCode){
@@ -407,7 +450,13 @@ class FirstimpressionInventoryApiController extends ApiBaseController
                         if(strtolower($inv->store_type) == strtolower($storeCode)){
                             return $inv;
                         }
-                    })->first()->toArray();
+                    })->first();
+
+                    if (! $inventoryModel) {
+                        return response(["data" => null], 200);
+                    }
+
+                    $inventory = $inventoryModel->toArray();
                     $inventory['inv_print'] = null;
                     // $inventory['applicable_price'] = $inventory['retail_price'];
              
@@ -419,15 +468,15 @@ class FirstimpressionInventoryApiController extends ApiBaseController
                     break;
                 case 'BA':
                     if(json_decode($request->v, true)['title'] =='Basic'){
-                        $inventory = $product->inventories->filter(function ($inv) use ($request) {
-                            $reqVar = json_decode($request->v, true);
-                            $compare = array_diff($reqVar, $inv->variants);
+                        $inventoryModel = $product->inventories->filter(function ($inv) use ($request) {
+                            $reqVar = $this->normalizeVariantsPayload(json_decode($request->v, true));
+                            $compare = array_diff($reqVar, $this->normalizeVariantsPayload($inv->variants ?? []));
                             if (!sizeof($compare) && $inv->thumbnail) return $inv;
-                        })->first()->toArray();
+                        })->first();
                     }else{
-                        $inventory = $product->inventories->filter(function ($inv) use ($request) {
-                            $reqVar = json_decode($request->v, true);
-                            $compare = array_diff($reqVar, $inv->variants);
+                        $inventoryModel = $product->inventories->filter(function ($inv) use ($request) {
+                            $reqVar = $this->normalizeVariantsPayload(json_decode($request->v, true));
+                            $compare = array_diff($reqVar, $this->normalizeVariantsPayload($inv->variants ?? []));
                             if (!sizeof($compare) && $inv->thumbnail) return $inv;
                         })
                         ->filter(function($inv) use($request, $storeCode){
@@ -435,8 +484,14 @@ class FirstimpressionInventoryApiController extends ApiBaseController
                             if(strtolower($inv->store_type) == strtolower($storeCode)){
                                 return $inv;
                             }
-                        })->first()->toArray();
+                        })->first();
                     }
+
+                    if (! $inventoryModel) {
+                        return response(["data" => null], 200);
+                    }
+
+                    $inventory = $inventoryModel->toArray();
                     $inventory['inv_print'] = null;
                     // $inventory['applicable_price'] = $inventory['retail_price'];
              
@@ -449,13 +504,19 @@ class FirstimpressionInventoryApiController extends ApiBaseController
                 case 'CH':
                 case 'BR':
                 // header('Access-Control-Allow-Origin:*');
-                    $inventory = $product->inventories->filter(function ($inv) use ($request) {
-                        $reqVar = json_decode($request->v, true);
+                    $inventoryModel = $product->inventories->filter(function ($inv) use ($request) {
+                        $reqVar = $this->normalizeVariantsPayload(json_decode($request->v, true));
 
-                        $compare = array_diff($reqVar, $inv->variants);
+                        $compare = array_diff($reqVar, $this->normalizeVariantsPayload($inv->variants ?? []));
 
                         if (!sizeof($compare) && $inv->thumbnail) return $inv;
-                    })->first()->toArray();
+                    })->first();
+
+                    if (! $inventoryModel) {
+                        return response(["data" => null], 200);
+                    }
+
+                    $inventory = $inventoryModel->toArray();
                     $inventory['inv_print'] = null;
                     // $inventory['applicable_price'] = $inventory['retail_price'];
              
@@ -467,18 +528,25 @@ class FirstimpressionInventoryApiController extends ApiBaseController
                     break;
 
                 case 'AC':
-                    $reqVar = json_decode($request->v, true);
+                    $reqVar = $this->normalizeVariantsPayload(json_decode($request->v, true));
                     if(isset($reqVar['title']) && $reqVar['title'] =='KR'){
-						$store_type = "RI";
-					}
-                    $inventory = $product->inventories->filter(function ($inv) use ($reqVar) {
-                        $compare = array_diff(Arr::except($reqVar, ['type']), Arr::except($inv->variants, ['prints', 'size']));
+							$store_type = "RI";
+						}
+                    $inventoryModel = $product->inventories->filter(function ($inv) use ($reqVar) {
+                        $invVariants = $this->normalizeVariantsPayload($inv->variants ?? []);
+                        $compare = array_diff(Arr::except($reqVar, ['type']), Arr::except($invVariants, ['prints', 'size']));
                         if (!sizeof($compare) && $inv->thumbnail) return $inv;
                     })
                     ->filter(function($inv)  use($store_type){
                         return strtolower($inv->store_type) == strtolower($store_type);
                     })
-                    ->first()->toArray();
+                    ->first();
+
+                    if (! $inventoryModel) {
+                        return response(["data" => null], 200);
+                    }
+
+                    $inventory = $inventoryModel->toArray();
                     // dd($inventory);
                     $prevInventoryPrints = $inventory['variants']['prints'];
                     $prinventory = null;
@@ -494,10 +562,13 @@ class FirstimpressionInventoryApiController extends ApiBaseController
                         $p_code = 'PR';
                         $pd = Product::select('id','code')->where('code', $p_code)->with(['inventories.thumbnail'])->first();
                         // return response(["data"=>$pd],200);
-                        $prinventory = $pd->inventories->filter(function ($prinv) use ($inventory) {
-                            $prcompare = array_diff(Arr::except($inventory['variants'], ['title']), Arr::except($prinv->variants, ['title']));
+                        $prinventoryModel = $pd->inventories->filter(function ($prinv) use ($inventory) {
+                            $inventoryVariants = $this->normalizeVariantsPayload($inventory['variants'] ?? []);
+                            $prinvVariants = $this->normalizeVariantsPayload($prinv->variants ?? []);
+                            $prcompare = array_diff(Arr::except($inventoryVariants, ['title']), Arr::except($prinvVariants, ['title']));
                             if (!sizeof($prcompare) && $prinv->thumbnail) return $prinv;
-                        })->first()->toArray();
+                        })->first();
+                        $prinventory = $prinventoryModel ? $prinventoryModel->toArray() : null;
                         $inventory['inv_print'] = $prinventory;
                         $inventory['variants']['prints'] = $prevInventoryPrints;
                     }

@@ -3,8 +3,11 @@
 namespace Systha\Jwellery\Domains\Auth\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Systha\Jwellery\Domains\Shared\Models\Address;
 use Tymon\JWTAuth\Contracts\JWTSubject;
@@ -113,18 +116,92 @@ class Client extends Authenticatable implements JWTSubject
         return $this->name;
     }
 
-    public function address(): HasOne
+    public function address(): MorphOne
     {
-        return $this->hasOne(Address::class, 'table_id')
-            ->where('table', 'clients')
+        return $this->morphOne(Address::class, 'addressable', 'table', 'table_id')
             ->where('address_type', 'Primary');
     }
 
-    public function addresses(): HasMany
+    public function addresses(): MorphMany
     {
-        return $this->hasMany(Address::class, 'table_id')
-            ->where('table', 'clients')
+        return $this->morphMany(Address::class, 'addressable', 'table', 'table_id')
             ->where('is_deleted', 0);
+    }
+
+    public function company(): HasOne
+    {
+        return $this->hasOne(Company::class, 'id', 'company_id')->where('is_deleted', 0);
+    }
+
+    public function vendor(): HasOne
+    {
+        return $this->hasOne(Vendor::class, 'id', 'vendor_id')->where('is_deleted', 0);
+    }
+
+    public function image(): MorphOne
+    {
+        return $this->morphOne(EcommFile::class, 'fileable', 'table_name', 'table_id')
+            ->where('type', 'profile');
+    }
+
+    public function attachments(): MorphMany
+    {
+        return $this->morphMany(EcommFile::class, 'fileable', 'table_name', 'table_id')
+            ->where('type', 'attachment');
+    }
+
+    public function notes(): MorphMany
+    {
+        return $this->morphMany(Note::class, 'noteable', 'table', 'table_id')
+            ->where('is_deleted', 0)
+            ->latest('updated_at');
+    }
+
+    public function basicAddr(): MorphOne
+    {
+        return $this->morphOne(Address::class, 'addressable', 'table', 'table_id')
+            ->where('is_deleted', 0);
+    }
+
+    public function defaultAddress(): MorphOne
+    {
+        return $this->morphOne(Address::class, 'addressable', 'table', 'table_id')
+            ->where([
+                'is_deleted' => 0,
+                'is_default' => 1,
+            ]);
+    }
+
+    public function contact(): MorphOne
+    {
+        return $this->morphOne(Contact::class, 'contactable', 'table', 'table_id')
+            ->where('is_deleted', 0);
+    }
+
+    public function comm_preferences(): BelongsToMany
+    {
+        return $this->belongsToMany(Lookup::class, 'client_communication_preferences', 'client_id', 'comm_preference_id')
+            ->where('lookups.is_deleted', 0);
+    }
+
+    public function paymentProfiles(): HasMany
+    {
+        return $this->hasMany(CustomerPaymentProfile::class);
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class, 'client_id', 'id')->where('is_deleted', 0);
+    }
+
+    public function position(): HasOne
+    {
+        return $this->hasOne(MemberPosition::class, 'client_id', 'id')->where('is_deleted', 0);
+    }
+
+    public function membership(): HasOne
+    {
+        return $this->hasOne(ClientMembership::class, 'client_id', 'id')->where('is_deleted', 0);
     }
     
     public function getJWTIdentifier(): mixed
@@ -139,5 +216,10 @@ class Client extends Authenticatable implements JWTSubject
         return is_string($issuer) && $issuer !== ''
             ? ['iss' => $issuer]
             : [];
+    }
+
+    public function getMorphClass()
+    {
+        return 'clients';
     }
 }

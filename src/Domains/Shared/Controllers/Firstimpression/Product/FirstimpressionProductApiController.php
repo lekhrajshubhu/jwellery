@@ -38,6 +38,22 @@ class FirstimpressionProductApiController extends ApiBaseController
     {
         parent::__construct();
     }
+
+    protected function normalizeVariantsPayload($variants): array
+    {
+        if (is_array($variants)) {
+            return $variants;
+        }
+
+        if (is_string($variants) && $variants !== '') {
+            $decoded = json_decode($variants, true);
+
+            return is_array($decoded) ? $decoded : [];
+        }
+
+        return [];
+    }
+
     public function firstimpressionProduct($id)
     {
         // header('Access-Control-Allow-Origin:*');
@@ -155,16 +171,19 @@ class FirstimpressionProductApiController extends ApiBaseController
             $prints = Product::where('code', 'PR')->get();
             $check = ['check' => ['CL2', 'CL3', 'CL4', 'TT2', 'TT3', 'TT4'], 'prints2' => ['CL2', 'CL3', 'CL4'], 'prints' => ['TT2', 'TT3', 'TT4']];
             foreach ($inventories as $ac) {
-                if (in_array($ac['variants']['title'], $check['check'])) {
-                    if (in_array($ac['variants']['title'], $check['prints2'])) {
+                $acVariants = $this->normalizeVariantsPayload($ac->variants ?? []);
+
+                if (in_array($acVariants['title'] ?? null, $check['check'])) {
+                    if (in_array($acVariants['title'] ?? null, $check['prints2'])) {
                         $print = 2;
                     } else {
                         $print = 1;
                     }
                     $invPrint = $prints[0]->inventories->filter(function ($pr) use ($ac, $print) {
-                        $acVar = $ac->variants;
+                        $acVar = $this->normalizeVariantsPayload($ac->variants ?? []);
                         $acVar['prints'] = $print;
-                        $accompare = array_diff(Arr::except($pr['variants'], ['title']), Arr::except($acVar, ['title']));
+                        $prVariants = $this->normalizeVariantsPayload($pr['variants'] ?? []);
+                        $accompare = array_diff(Arr::except($prVariants, ['title']), Arr::except($acVar, ['title']));
                         if (!sizeof($accompare))
                             return $pr;
                     })->first()->toArray();
@@ -185,9 +204,13 @@ class FirstimpressionProductApiController extends ApiBaseController
             $bailsProduct = $this->getProductsFromCode('BA');
 
             foreach ($inventories as $pe) {
-                if (!in_array($pe['variants']['title'], $checkPendantTypeForBails['dontcheck'])) {
+                $peVariants = $this->normalizeVariantsPayload($pe->variants ?? []);
+
+                if (!in_array($peVariants['title'] ?? null, $checkPendantTypeForBails['dontcheck'])) {
                     $invBail = $bailsProduct[0]->inventories->filter(function ($ba) use ($pe) {
-                        $accompare = array_diff(Arr::except($ba['variants'], ['title']), Arr::except($pe['variants'], ['title', 'size', 'prints']));
+                        $baVariants = $this->normalizeVariantsPayload($ba['variants'] ?? []);
+                        $peVariants = $this->normalizeVariantsPayload($pe->variants ?? []);
+                        $accompare = array_diff(Arr::except($baVariants, ['title']), Arr::except($peVariants, ['title', 'size', 'prints']));
                         if (!sizeof($accompare))
                             return $ba;
                     })->first()->toArray();
@@ -200,11 +223,12 @@ class FirstimpressionProductApiController extends ApiBaseController
                     $d['thumbnail'] = $invBail['thumbnail'];
                     $pe['inv_bail'] = $d;
                 }
-                if (in_array($pe['variants']['title'], $checkPendantTypeForPrint['check'])) {
-                    $peVar = $pe['variants'];
+                if (in_array($peVariants['title'] ?? null, $checkPendantTypeForPrint['check'])) {
+                    $peVar = $peVariants;
                     $peVar['prints'] = 1; //only search for prints Product having prints 1
                     $invPrint = $printsProduct[0]->inventories->filter(function ($pr) use ($peVar) {
-                        $accompare = array_diff(Arr::except($pr['variants'], ['title']), Arr::except($peVar, ['title']));
+                        $prVariants = $this->normalizeVariantsPayload($pr['variants'] ?? []);
+                        $accompare = array_diff(Arr::except($prVariants, ['title']), Arr::except($peVar, ['title']));
                         if (!sizeof($accompare))
                             return $pr;
                     })->first()->toArray();
@@ -223,9 +247,13 @@ class FirstimpressionProductApiController extends ApiBaseController
             $printsProduct = $this->getProductsFromCode('PR');
             $bailsProduct = $this->getProductsFromCode('BA');
             foreach ($inventories as $pe) {
-                if (!in_array($pe['variants']['title'], $checkPendantTypeForBails['dontcheck'])) {
+                $peVariants = $this->normalizeVariantsPayload($pe->variants ?? []);
+
+                if (!in_array($peVariants['title'] ?? null, $checkPendantTypeForBails['dontcheck'])) {
                     $invBail = $bailsProduct[0]->inventories->filter(function ($ba) use ($pe) {
-                        $accompare = array_diff(Arr::except($ba['variants'], ['title']), Arr::except($pe['variants'], ['title', 'size', 'prints']));
+                        $baVariants = $this->normalizeVariantsPayload($ba['variants'] ?? []);
+                        $peVariants = $this->normalizeVariantsPayload($pe->variants ?? []);
+                        $accompare = array_diff(Arr::except($baVariants, ['title']), Arr::except($peVariants, ['title', 'size', 'prints']));
                         if (!sizeof($accompare))
                             return $ba;
                     })->first()->toArray();
@@ -238,13 +266,14 @@ class FirstimpressionProductApiController extends ApiBaseController
                     $d['thumbnail'] = $invBail['thumbnail'];
                     $pe['inv_bail'] = $d;
                 }
-                if (in_array($pe['variants']['title'], $checkPendantTypeForPrint['check'])) {
-                    $peVar = $pe['variants'];
+                if (in_array($peVariants['title'] ?? null, $checkPendantTypeForPrint['check'])) {
+                    $peVar = $peVariants;
                     $peVar['title'] = 'B2'; // prints has only b2 at its variants title
                     $strTitle = $peVar['size'] . '' . $peVar['title'] . '' . $peVar['metal']; //  11B2S
                     $peVar['title'] = $strTitle;
                     $invPrint = $printsProduct[0]->inventories->filter(function ($pr) use ($peVar) {
-                        $accompare = array_diff(Arr::except($pr['variants'], ['prints', 'size', 'metal']), Arr::except($peVar, ['prints', 'size', 'metal']));
+                        $prVariants = $this->normalizeVariantsPayload($pr['variants'] ?? []);
+                        $accompare = array_diff(Arr::except($prVariants, ['prints', 'size', 'metal']), Arr::except($peVar, ['prints', 'size', 'metal']));
                         if (!sizeof($accompare))
                             return $pr;
                     })->first()->toArray();
@@ -272,8 +301,10 @@ class FirstimpressionProductApiController extends ApiBaseController
         if (strtolower($code) == 'pe1' || strtolower($code) == 'pe2') {
             $bailsProduct = $this->getProductsFromCode('BA');
             foreach ($inventories as $inv) {
-                $invBail = $bailsProduct[0]->inventories->filter(function ($ba) use ($inv) {
-                    $accompare = array_diff(Arr::except($ba['variants'], ['title']), Arr::except($inv['variants'], ['title', 'size', 'prints']));
+                $invVariants = $this->normalizeVariantsPayload($inv->variants ?? []);
+                $invBail = $bailsProduct[0]->inventories->filter(function ($ba) use ($invVariants) {
+                    $baVariants = $this->normalizeVariantsPayload($ba['variants'] ?? []);
+                    $accompare = array_diff(Arr::except($baVariants, ['title']), Arr::except($invVariants, ['title', 'size', 'prints']));
                     if (!sizeof($accompare))
                         return $ba;
                 })->first()->toArray();
@@ -283,16 +314,19 @@ class FirstimpressionProductApiController extends ApiBaseController
             $check = ['check' => ['CL2', 'CL3', 'CL4', 'TT2', 'TT3', 'TT4'], 'prints2' => ['CL2', 'CL3', 'CL4'], 'prints' => ['TT2', 'TT3', 'TT4']];
             $prints = $this->getProductsFromCode('PR');
             foreach ($inventories as $inv) {
-                if (in_array($inv['variants']['title'], $check['check'])) {
-                    if (in_array($inv['variants']['title'], $check['prints2'])) {
+                $invVariants = $this->normalizeVariantsPayload($inv->variants ?? []);
+
+                if (in_array($invVariants['title'] ?? null, $check['check'])) {
+                    if (in_array($invVariants['title'] ?? null, $check['prints2'])) {
                         $print = 2;
                     } else {
                         $print = 1;
                     }
                     $invPrint = $prints[0]->inventories->filter(function ($pr) use ($inv, $print) {
-                        $acVar = $inv->variants;
+                        $acVar = $this->normalizeVariantsPayload($inv->variants ?? []);
                         $acVar['prints'] = $print;
-                        $accompare = array_diff(Arr::except($pr['variants'], ['title']), Arr::except($acVar, ['title']));
+                        $prVariants = $this->normalizeVariantsPayload($pr['variants'] ?? []);
+                        $accompare = array_diff(Arr::except($prVariants, ['title']), Arr::except($acVar, ['title']));
                         if (!sizeof($accompare))
                             return $pr;
                     })->first()->toArray();
@@ -384,7 +418,17 @@ class FirstimpressionProductApiController extends ApiBaseController
                 ])
                 ->get()
                 ->map(function ($item) {
-                    return $item->variants;
+                    if (is_array($item->variants)) {
+                        return $item->variants;
+                    }
+
+                    if (is_string($item->variants) && $item->variants !== '') {
+                        $decoded = json_decode($item->variants, true);
+
+                        return is_array($decoded) ? $decoded : [];
+                    }
+
+                    return [];
                 })->toArray();
 
                 //variant group by size
@@ -414,7 +458,7 @@ class FirstimpressionProductApiController extends ApiBaseController
                             $chbr = Inventory::whereIn("product_id",[4,5])
                             ->get()
                             ->map(function ($aa) use($invItem){
-                                return $aa->variants;
+                                return $this->normalizeVariantsPayload($aa->variants ?? []);
                             })
                             ->filter(function($chbr) use($invItem){
                                 if($chbr['metal'] == $invItem['metal']){
@@ -455,7 +499,7 @@ class FirstimpressionProductApiController extends ApiBaseController
                 ])
                 ->get()
                 ->map(function ($item) {
-                    return $item->variants;
+                    return $this->normalizeVariantsPayload($item->variants ?? []);
                 })->toArray();
 
                 //variant group by size
@@ -486,7 +530,7 @@ class FirstimpressionProductApiController extends ApiBaseController
                 ])
                 ->get()
                 ->map(function ($item) {
-                    return $item->variants;
+                    return $this->normalizeVariantsPayload($item->variants ?? []);
                 })->toArray();
 
                 //variant group by size
@@ -547,7 +591,7 @@ class FirstimpressionProductApiController extends ApiBaseController
                         $rSizes = Inventory::where("product_id",7)
                         ->get()
                         ->map(function ($aa){
-                            return $aa->variants;
+                            return $this->normalizeVariantsPayload($aa->variants ?? []);
                         })
                         ->filter(function($inv) use($print, $metal, $request){
 

@@ -5,6 +5,8 @@ namespace Systha\Jwellery\Domains\Shared\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class VendorclientLocation extends Model
 {
@@ -13,6 +15,7 @@ class VendorclientLocation extends Model
     protected $table = 'vendorclient_locations';
 
     protected $guarded = [];
+    protected $with = ['company', 'profileImage'];
 
     protected function casts(): array
     {
@@ -31,6 +34,30 @@ class VendorclientLocation extends Model
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class, 'company_id');
+    }
+
+    public function vendor(): BelongsTo
+    {
+        return $this->belongsTo(Vendor::class);
+    }
+
+    public function profileImage(): HasOne
+    {
+        return $this->hasOne(EcommFile::class, 'table_id', 'id')
+            ->where('type', 'attachmnt')
+            ->where('table_name', 'vendorclient_locations')
+            ->where('is_deleted', 0);
+    }
+
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(VendorWorkingHour::class, 'location_id')
+            ->where('is_deleted', 0);
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class, 'location_id')->where('is_deleted', 0);
     }
 
 }
